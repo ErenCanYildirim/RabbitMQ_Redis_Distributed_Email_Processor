@@ -15,17 +15,13 @@ def test_submit_email():
         "body": "I ordered a product last week but haven't received it yet. Can you help me track my order?",
     }
 
-    # Submit email
     response = requests.post(f"{BASE_URL}/api/email", json=email_data)
     print(f"Submit Response: {response.status_code}")
 
     if response.status_code == 200:
         result = response.json()
-        print(f"Task ID: {result['task_id']}")
-        print(f"Status: {result['status']}")
-
-        # Poll for results
         task_id = result["task_id"]
+        print(f"Task ID: {task_id}")
 
         for i in range(10):
             time.sleep(2)
@@ -33,12 +29,18 @@ def test_submit_email():
 
             if status_response.status_code == 200:
                 status_data = status_response.json()
-                print(f"\nPoll {i+1}:")
-                print(f"  Status: {status_data['status']}")
-                print(f"  Results: {json.dumps(status_data['results'], indent=2)}")
+                results = status_data.get("results", {})
+
+                print(f"\nPoll {i+1}: Status = {status_data['status']}")
+                print(f"Services completed: {list(results.keys())}")
+
+                # Show each service result separately
+                for service, service_result in results.items():
+                    print(f"\n{service.upper()} Result:")
+                    print(json.dumps(service_result, indent=2))
 
                 if status_data["status"] == "completed":
-                    print("\nTask completed successfully!")
+                    print("\n✓ All services completed successfully!")
                     break
 
 

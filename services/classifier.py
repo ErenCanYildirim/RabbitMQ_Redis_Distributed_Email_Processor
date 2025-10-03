@@ -32,6 +32,16 @@ class ClassifierService:
             ),
         }
 
+        try:
+            with DatabaseService() as db:
+                db.update_service_status(
+                    task_id=task_id,
+                    service_name=self.service_name,
+                    status=ServiceStatusEnum.PROCESSING,
+                )
+        except Exception as e:
+            logger.error(f"Failed to update DB: {e}")
+
         result_msg = ResultMessage(
             task_id=task_id,
             service=self.service_name,

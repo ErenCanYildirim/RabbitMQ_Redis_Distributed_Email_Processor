@@ -3,6 +3,9 @@ import os
 from api.redis_client import RedisClient
 from common.rabbit_mq import RabbitMQConnection
 
+from services.database_service import DatabaseService
+from models.db_models import ServiceStatusEnum
+
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
@@ -17,9 +20,31 @@ class AggregatorService:
         service = message["service"]
         result = message["result"]
 
+        status = message.get("status", "success")
+        processing_time = message.get("processing_time_ms", 0)
+
         logger.info(f"Received result from {service} for task {task_id}")
 
         updated_task = self.redis_client.update_task_result(task_id, service, result)
+
+        try:
+            with DatabaseService() as db:
+                db_status = (
+                    ServiceStatusEnum.COMPLETED
+                    if status == "success"
+                    else ServiceStatusEnum.FAILED
+                )
+                db.update_service_status(
+                    task_id=task_id,
+                    service_name=service,
+                    status=db_status,
+                    result=result,
+                    processing_time_ms=processing_time,
+                    error_message=message.get("error_message"),
+                )
+                logger.info(f"Updated database for {service} on task {task_id}")
+        except Exception as e:
+            logger.error(f"Failed to update database for task {task_id}: {e}")
 
         if updated_task:
             if updated_task["status"] == "completed":

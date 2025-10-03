@@ -11,6 +11,9 @@ from api.models import EmailSubmitRequest, TaskSubmitResponse
 from api.redis_client import RedisClient
 from common.rabbit_mq import RabbitMQConnection
 from common.models import TaskStatus, TaskResponse, ServiceMessage, EmailRequest
+from services.database_service import DatabaseService
+
+from config.database import init_db
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -52,6 +55,8 @@ async def lifespan(app: FastAPI):
                 logger.error("Failed to initialize after all retries")
                 sys.exit(1)
 
+    init_db()
+
     yield
 
     if rabbitmq:
@@ -84,6 +89,9 @@ async def submit_email(email: EmailSubmitRequest):
             )
 
         task_id = str(uuid.uuid4())
+
+        with DatabaseService() as db:
+            db.create_task(task_id, email.dict())
 
         task_data = {
             "task_id": task_id,
@@ -161,3 +169,25 @@ async def health_check():
         }
     except Exception as e:
         return {"status": "unhealthy", "error": str(e)}
+
+
+@app.get("/api/tasks/recent")
+async def get_recent_tasks(limit: int = 10):
+    with DatabaseService() as db:
+        return db.get_recent_tasks(limit)
+
+
+@app.get("/api/task/{task_id}/details")
+async def get_task_details(task_id: str):
+    with DatabaseService() as db:
+        details = db.get_task_details(task_id)
+        if not details:
+            raise HTTPException(status_code=404, detail="Task not found")
+        return details
+
+
+@app.get("/api/task/{task_id}/events")
+async def get_task_events(task_id: str):
+    """Get processing events for a task"""
+    with DatabaseService() as db:
+        return db.get_task_events(task_id)

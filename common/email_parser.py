@@ -30,7 +30,6 @@ class HTMLTextExtractor(HTMLParser):
         self.current_skip_tag = None
         super().__init__()
 
-
     def handle_starttag(self, tag, attrs):
         if tag in self.skip_tags:
             self.current_skip_tag = tag
@@ -56,7 +55,7 @@ class EmailParser:
 
     def parse_from_bytes(self, email_bytes: bytes) -> ParsedEmail:
         logger.debug(f"Parsing email from bytes, size: {len(email_bytes)} bytes")
-        
+
         if not email_bytes or len(email_bytes) < 10:
             logger.error("Email rejected: too short or empty")
             raise ValueError("Invalid email: too short or empty")
@@ -72,9 +71,11 @@ class EmailParser:
                 logger.error("Email rejected: no headers found")
                 raise ValueError("Invalid email: no headers found")
 
-            logger.info(f"Successfully parsed email with subject: {msg.get('subject', 'No subject')}")
+            logger.info(
+                f"Successfully parsed email with subject: {msg.get('subject', 'No subject')}"
+            )
             return self._extract_fields(msg)
-            
+
         except ValueError:
             raise
         except Exception as e:
@@ -83,21 +84,23 @@ class EmailParser:
 
     def parse_from_string(self, email_string: str) -> ParsedEmail:
         logger.debug(f"Parsing email from string, length: {len(email_string)} chars")
-        
+
         if not email_string or len(email_string) < 10:
             logger.error("Email rejected: too short or empty")
             raise ValueError("Invalid email: too short or empty")
-            
+
         try:
             msg = Parser(policy=self.policy).parsestr(email_string)
-            
+
             if not isinstance(msg, EmailMessage):
                 logger.error("Failed to parse valid email structure")
                 raise ValueError("Failed to parse valid email structure")
 
-            logger.info(f"Successfully parsed email with subject: {msg.get('subject', 'No subject')}")
+            logger.info(
+                f"Successfully parsed email with subject: {msg.get('subject', 'No subject')}"
+            )
             return self._extract_fields(msg)
-            
+
         except ValueError:
             raise
         except Exception as e:
@@ -106,7 +109,7 @@ class EmailParser:
 
     def parse_from_file(self, filepath: str) -> ParsedEmail:
         logger.info(f"Parsing email from file: {filepath}")
-        
+
         try:
             with open(filepath, "rb") as f:
                 return self.parse_from_bytes(f.read())
@@ -212,20 +215,23 @@ class EmailParser:
 
             charset = part.get_content_charset() or "utf-8"
             logger.debug(f"Decoding with charset: {charset}")
-            
+
             try:
                 return payload.decode(charset)
             except (UnicodeDecodeError, LookupError) as e:
-                logger.warning(f"Failed to decode with {charset}, falling back to utf-8: {e}")
+                logger.warning(
+                    f"Failed to decode with {charset}, falling back to utf-8: {e}"
+                )
                 try:
                     return payload.decode("utf-8")
                 except UnicodeDecodeError as e2:
-                    logger.warning(f"Failed to decode with utf-8, falling back to latin-1: {e2}")
+                    logger.warning(
+                        f"Failed to decode with utf-8, falling back to latin-1: {e2}"
+                    )
                     return payload.decode("latin-1", errors="replace")
         except Exception as e:
             logger.error(f"Error decoding body part: {e}")
             return None
-
 
     def _html_to_text(self, html: str) -> str:
         try:

@@ -1,0 +1,61 @@
+groups:
+  - name: queue_monitoring
+    rules:
+      # Alert when main processing queues have sustained backlog
+      - alert: QueueBacklogHigh
+        expr: rabbitmq_queue_length{queue_type="main"} > 100
+        for: 5m
+        labels:
+          severity: warning
+          category: queue
+        annotations:
+          summary: "High queue backlog detected"
+          description: "Queue {{ $labels.queue_name }} has {{ $value }} messages (threshold: 100) for 5+ minutes"
+          runbook: "Check service health and processing capacity. Consider scaling workers or investigating failures."
+
+      # Critical alert for very high queue backlog
+      - alert: QueueBacklogCritical
+        expr: rabbitmq_queue_length{queue_type="main"} > 500
+        for: 2m
+        labels:
+          severity: critical
+          category: queue
+        annotations:
+          summary: "Critical queue backlog detected"
+          description: "Queue {{ $labels.queue_name }} has {{ $value }} messages (threshold: 500) for 2+ minutes"
+          runbook: "Immediate action required. Check service failures, restart unhealthy services, or scale infrastructure."
+
+      # Alert when DLQs are accumulating messages
+      - alert: DLQAccumulation
+        expr: rabbitmq_dlq_length > 10
+        for: 10m
+        labels:
+          severity: warning
+          category: dlq
+        annotations:
+          summary: "DLQ accumulating messages"
+          description: "{{ $labels.service }} DLQ has {{ $value }} messages (threshold: 10) for 10+ minutes"
+          runbook: "Review failed messages in DLQ. Check service logs for error patterns and fix underlying issues."
+
+      # Critical alert for high DLQ accumulation
+      - alert: DLQAccumulationCritical
+        expr: rabbitmq_dlq_length > 50
+        for: 5m
+        labels:
+          severity: critical
+          category: dlq
+        annotations:
+          summary: "Critical DLQ accumulation"
+          description: "{{ $labels.service }} DLQ has {{ $value }} messages (threshold: 50) for 5+ minutes"
+          runbook: "Urgent attention needed. Service may be failing consistently. Check service health and redeploy if necessary."
+
+      # Alert for rapid DLQ growth (anomaly detection)
+      - alert: DLQGrowthRateHigh
+        expr: increase(rabbitmq_dlq_length[10m]) > 5
+        labels:
+          severity: warning
+          category: dlq
+        annotations:
+          summary: "Rapid DLQ growth detected"
+          description: "{{ $labels.service }} DLQ grew by {{ $value }} messages in 10 minutes"
+          runbook: "Investigate recent service failures. Check for configuration issues or upstream problems."
